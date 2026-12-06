@@ -1,10 +1,10 @@
-# main 브랜치에 올릴 때마다 GitHub Pages로 자동 배포
-# 처음 한 번: 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 선택
+# GitHub Pages 배포 (지금은 수동 실행만)
+# 사용하려면: 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 선택한 뒤
+#            Actions 탭 → "Deploy to GitHub Pages" → Run workflow
+# main 에 올릴 때마다 자동 배포하려면 아래 on: 에 push: { branches: [main] } 를 추가
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

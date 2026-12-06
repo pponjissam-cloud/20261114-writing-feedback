@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Outlet, createBrowserRouter, RouterProvider, useLocation } from "react-router";
+import { NavLink, Navigate, Outlet, createBrowserRouter, createHashRouter, RouterProvider, useLocation } from "react-router";
 import { History, Moon, PenLine, Settings, Sun } from "lucide-react";
 import { useApiKey } from "@/hooks/useApiKey";
 import { useTheme } from "@/hooks/useTheme";
@@ -66,8 +66,7 @@ function RequireKey({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-const router = createBrowserRouter(
-  [
+const routes = [
     {
       element: <Layout />,
       children: [
@@ -78,9 +77,13 @@ const router = createBrowserRouter(
         { path: "*", element: <Navigate to="/" replace /> },
       ],
     },
-  ],
-  { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/" },
-);
+];
+
+// 더블클릭으로 연 파일(file://)에서는 주소 경로를 쓸 수 없어 #/report/... 형태의 주소를 쓴다
+const router =
+  window.location.protocol === "file:"
+    ? createHashRouter(routes)
+    : createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/" });
 
 export function App() {
   return <RouterProvider router={router} />;

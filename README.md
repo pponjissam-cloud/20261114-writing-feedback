@@ -151,11 +151,22 @@ src/
   components/report/  ScoreCard, OverallFeedback, RedPenView, CorrectionTable, RewriteMission
 ```
 
-## GitHub Pages로 배포 (무료, 설치 없이 주소로 실행)
+## 내 PC 전용 파일로 쓰기 (설치·서버 없이 더블클릭)
 
-`main` 브랜치에 올릴 때마다 `.github/workflows/deploy.yml`이 자동으로 빌드·배포합니다.
+```
+npm run build:single
+```
+`dist-single/빨간펜-에세이-코치.html` 파일 하나가 만들어집니다. 이 파일을 더블클릭하면 브라우저에서 바로 실행됩니다 (주소는 `…html#/settings` 형태).
+기록·API 키는 그 PC의 그 브라우저에만 저장됩니다. 웹 주소 버전과는 저장 공간이 따로라서, 옮길 때는 **내 기록 → JSON 내보내기/가져오기**를 쓰세요.
 
-1. 처음 한 번: 저장소 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
-2. **Actions** 탭에서 "Deploy to GitHub Pages"를 실행하거나(Run workflow), main에 새로 올리면 배포됩니다.
+## GitHub Pages로 배포 (무료, 스마트폰 등 어디서나 주소로 실행)
+
+> GitHub Pages 사이트는 **주소를 아는 누구나 열 수 있습니다** (API 키와 기록은 각자 브라우저에만 저장되므로 남의 키·기록이 보이지는 않습니다).
+
+`.github/workflows/deploy.yml`은 지금 **수동 실행**으로 되어 있습니다.
+
+1. 저장소 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
+2. **Actions** 탭 → "Deploy to GitHub Pages" → **Run workflow**.
 3. 주소: `https://<사용자이름>.github.io/<저장소이름>/`
+4. main에 올릴 때마다 자동 배포하려면 워크플로의 `on:`에 `push: { branches: [main] }`를 추가합니다.
 
