@@ -150,3 +150,12 @@ src/
   components/    ApiKeyForm, QuotaBadge, ModelSelect, ui/ (shadcn/ui)
   components/report/  ScoreCard, OverallFeedback, RedPenView, CorrectionTable, RewriteMission
 ```
+
+## GitHub Pages로 배포 (무료, 설치 없이 주소로 실행)
+
+`main` 브랜치에 올릴 때마다 `.github/workflows/deploy.yml`이 자동으로 빌드·배포합니다.
+
+1. 처음 한 번: 저장소 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 선택합니다.
+2. **Actions** 탭에서 "Deploy to GitHub Pages"를 실행하거나(Run workflow), main에 새로 올리면 배포됩니다.
+3. 주소: `https://<사용자이름>.github.io/<저장소이름>/`
+
