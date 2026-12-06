@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PencilLine, Target } from "lucide-react";
+import { Download, PencilLine, Target } from "lucide-react";
 import type { Feedback } from "@/lib/schema";
 import type { ScoreSummary } from "@/lib/scoring";
 import { reportStore } from "@/lib/storage";
@@ -13,6 +13,8 @@ export function RewriteMission({
   summary,
   onRewrite,
   rewriteCostLabel,
+  rewriteLabel = "다시 써서 제출하기",
+  onSaveFile,
   no = "⑤",
 }: {
   no?: string;
@@ -21,6 +23,9 @@ export function RewriteMission({
   summary: ScoreSummary;
   onRewrite: () => void;
   rewriteCostLabel: string;
+  rewriteLabel?: string;
+  /** 이 글을 파일로 저장 (다른 기기·다른 날에 2차 피드백을 받을 때) */
+  onSaveFile?: () => void;
 }) {
   const [checks, setChecks] = useState<boolean[][]>(() => reportStore.getChecklist(reportId));
 
@@ -77,10 +82,19 @@ export function RewriteMission({
         </Card>
 
         <div className="no-print flex flex-col items-start gap-1 pt-2">
-          <Button variant="redpen" size="lg" onClick={onRewrite}>
-            <PencilLine /> 다시 써서 제출하기 <span className="text-xs font-normal opacity-90">({rewriteCostLabel})</span>
-          </Button>
-          <span className="text-xs text-muted-foreground">원문이 채워진 편집기로 이동해요. 고친 글을 제출하면 새 리포트가 만들어지고 이전 점수와 비교해 드려요.</span>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="redpen" size="lg" onClick={onRewrite}>
+              <PencilLine /> {rewriteLabel} <span className="text-xs font-normal opacity-90">({rewriteCostLabel})</span>
+            </Button>
+            {onSaveFile && (
+              <Button variant="outline" size="lg" onClick={onSaveFile}>
+                <Download /> 이 글 파일로 저장
+              </Button>
+            )}
+          </div>
+          <span className="text-xs text-muted-foreground">
+            지금 글이 채워진 편집기로 이동해요. 고친 글을 제출하면 새 리포트에서 점수가 얼마나 올랐는지 비교해 드려요. 나중에 다른 기기나 다른 날에 이어서 하려면 “이 글 파일로 저장”을 눌러 두세요 (글쓰기 → 2차 피드백 → 파일에서 불러오기).
+          </span>
         </div>
       </div>
     </section>

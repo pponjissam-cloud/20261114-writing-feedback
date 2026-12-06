@@ -163,7 +163,14 @@ export function createReportStore(repo: StorageRepository) {
     exportAll(): ExportData {
       return { app: "essay-coach", version: 1, exportedAt: Date.now(), reports: all(), checklists: checklists() };
     },
-    importAll(raw: unknown): { added: number; updated: number } {
+    /** 리포트 한 개만 파일로 저장 (다른 기기·다른 날에 2차 피드백을 받을 때) — 가져오기 형식은 exportAll 과 같다 */
+    exportOne(id: string): ExportData | null {
+      const r = all().find((x) => x.id === id);
+      if (!r) return null;
+      const c = checklists()[id];
+      return { app: "essay-coach", version: 1, exportedAt: Date.now(), reports: [r], checklists: c ? { [id]: c } : {} };
+    },
+    importAll(raw: unknown): { added: number; updated: number; ids: string[] } {
       const parsed = ExportSchema.safeParse(raw);
       if (!parsed.success) throw new Error("내보내기 파일 형식이 올바르지 않아요.");
       const current = new Map(all().map((r) => [r.id, r]));
@@ -177,7 +184,7 @@ export function createReportStore(repo: StorageRepository) {
       writeJSON(repo, REPORTS_KEY, [...current.values()]);
       writeJSON(repo, CHECKLIST_KEY, { ...checklists(), ...parsed.data.checklists });
       emit();
-      return { added, updated };
+      return { added, updated, ids: parsed.data.reports.map((r) => r.id) };
     },
   };
 }

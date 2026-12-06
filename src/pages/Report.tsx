@@ -1,14 +1,16 @@
 import { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
 import { getModel } from "@/config/models";
 import { reportStore } from "@/lib/storage";
-import { summaryOf } from "@/lib/report";
+import { nextVersion, summaryOf, versionLabel } from "@/lib/report";
+import { downloadJson, reportFileName } from "@/lib/download";
 import { useReports } from "@/hooks/useReports";
 import { ScoreCard } from "@/components/report/ScoreCard";
 import { OverallFeedback } from "@/components/report/OverallFeedback";
 import { StructureView } from "@/components/report/StructureView";
 import { RewriteMission } from "@/components/report/RewriteMission";
+import { ImprovementCard } from "@/components/report/ImprovementCard";
 import { SentenceReviewView } from "@/components/report/SentenceReview";
 import { FeedbackSheetHeader } from "@/components/report/FeedbackSheetHeader";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 export function ReportPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  useReports(); // 다른 탭·가져오기로 바뀐 경우 갱신
+  const reports = useReports(); // 다른 탭·가져오기로 바뀐 경우 갱신
   const report = reportStore.get(id);
   const parent = report?.parentId ? reportStore.get(report.parentId) : null;
   const summary = useMemo(() => (report ? summaryOf(report) : null), [report]);
@@ -35,6 +37,11 @@ export function ReportPage() {
   }
 
   const model = getModel(report.modelId);
+  const chain = reports.filter((r) => r.groupId === report.groupId).sort((a, b) => a.version - b.version || a.createdAt - b.createdAt);
+  const saveFile = () => {
+    const data = reportStore.exportOne(report.id);
+    if (data) downloadJson(data, reportFileName(report));
+  };
   const date = new Date(report.createdAt).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 
   return (
@@ -45,10 +52,17 @@ export function ReportPage() {
             <ArrowLeft /> 내 기록
           </Link>
         </Button>
-        <Button variant="outline" size="sm" onClick={() => window.print()}>
-          <Printer /> 인쇄 / PDF 저장 (A4 2장)
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={saveFile} title="다른 기기나 다른 날에 2차 피드백을 받을 때 불러올 수 있어요">
+            <Download /> 이 글 파일로 저장
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer /> 인쇄 / PDF 저장 (A4 2장)
+          </Button>
+        </div>
       </div>
+
+      {parent && prevSummary && <ImprovementCard report={report} summary={summary} parent={parent} prevSummary={prevSummary} chain={chain} />}
 
       {/* 1장: Feedback Sheet + ① 평가 결과 + ② 종합 피드백 + ③ 빨간펜 구조 분석 */}
       <div className="print-page flex flex-col gap-4" data-testid="print-page-1">
@@ -56,7 +70,7 @@ export function ReportPage() {
         <div className="no-print flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>{date}</span>
           <Badge variant="outline">{model?.shortLabel ?? report.modelId}</Badge>
-          {report.version > 1 && <Badge variant="secondary">Rewrite {report.version}번째 글</Badge>}
+          <Badge variant="secondary">{versionLabel(report.version)} 피드백</Badge>
           {report.inputMethod === "photo" && <Badge variant="secondary">손글씨 사진 제출</Badge>}
           {report.mock && <Badge variant="destructive">모의 응답</Badge>}
           {parent && (
@@ -84,6 +98,8 @@ export function ReportPage() {
           mission={report.feedback.rewriteMission}
           summary={summary}
           rewriteCostLabel="제출 시 호출 1회 사용"
+          rewriteLabel={`고쳐 써서 ${versionLabel(nextVersion(report, reports))} 피드백 받기`}
+          onSaveFile={saveFile}
           onRewrite={() => navigate(`/?rewrite=${report.id}`)}
         />
       </div>

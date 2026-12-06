@@ -9,6 +9,17 @@ export function newId(): string {
   return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** 이 글을 고쳐 제출하면 몇 차 피드백이 되는지 (같은 그룹의 가장 높은 차수 + 1) */
+export function nextVersion(parent: StoredReport | null | undefined, siblings: StoredReport[] = []): number {
+  if (!parent) return 1;
+  return Math.max(parent.version, ...siblings.filter((r) => r.groupId === parent.groupId).map((r) => r.version)) + 1;
+}
+
+/** 1 → "1차", 2 → "2차" … */
+export function versionLabel(version: number): string {
+  return `${version}차`;
+}
+
 /** 저장 시점에 한 번만 점수를 계산(배점 초과 경고 로그 포함)하고 루브릭을 함께 보관한다 */
 export function buildReport(input: {
   modelId: ModelId;
@@ -27,7 +38,7 @@ export function buildReport(input: {
   const id = newId();
   const parent = input.parent ?? null;
   const groupId = parent?.groupId ?? id;
-  const version = parent ? Math.max(parent.version, ...(input.siblings ?? []).filter((r) => r.groupId === groupId).map((r) => r.version)) + 1 : 1;
+  const version = nextVersion(parent, input.siblings);
   return {
     id,
     createdAt: input.now ?? Date.now(),

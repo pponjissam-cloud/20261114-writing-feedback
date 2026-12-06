@@ -45,7 +45,7 @@ export function HistoryPage() {
   };
 
   const remove = (r: StoredReport) => {
-    if (window.confirm(`"${r.topic || "(주제 없음)"}" ${r.version}번째 리포트를 삭제할까요? 되돌릴 수 없어요.`)) reportStore.remove(r.id);
+    if (window.confirm(`"${r.topic || "(주제 없음)"}" ${r.version}차 리포트를 삭제할까요? 되돌릴 수 없어요.`)) reportStore.remove(r.id);
   };
 
   return (
@@ -118,7 +118,7 @@ export function HistoryPage() {
                 {[...g].reverse().map((r) => (
                   <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
                     <Link to={`/report/${r.id}`} className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 hover:underline">
-                      <span className="w-16 text-muted-foreground">{r.version === 1 ? "처음 글" : `Rewrite ${r.version - 1}`}</span>
+                      <span className="w-20 text-muted-foreground">{r.version}차 피드백</span>
                       <strong className="w-12 tabular-nums">{r.total}점</strong>
                       {r.studentName && <span className="text-xs">{r.studentName}</span>}
                       <Badge variant="outline">{getModel(r.modelId)?.shortLabel ?? r.modelId}</Badge>
@@ -126,7 +126,7 @@ export function HistoryPage() {
                       {r.mock && <Badge variant="secondary">모의</Badge>}
                       <span className="text-xs text-muted-foreground">{fmt(r.createdAt)}</span>
                     </Link>
-                    <Button variant="ghost" size="icon" onClick={() => remove(r)} aria-label={`${r.version}번째 리포트 삭제`}>
+                    <Button variant="ghost" size="icon" onClick={() => remove(r)} aria-label={`${r.version}차 리포트 삭제`}>
                       <Trash2 className="text-muted-foreground" />
                     </Button>
                   </li>

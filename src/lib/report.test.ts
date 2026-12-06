@@ -33,13 +33,42 @@ describe("buildReport / reportStore", () => {
     expect(JSON.stringify(dump)).not.toMatch(/apiKey|quota/);
 
     const other = createReportStore(memoryRepo());
-    expect(other.importAll(dump)).toEqual({ added: 1, updated: 0 });
-    expect(other.importAll(dump)).toEqual({ added: 0, updated: 1 });
+    expect(other.importAll(dump)).toEqual({ added: 1, updated: 0, ids: [r.id] });
+    expect(other.importAll(dump)).toEqual({ added: 0, updated: 1, ids: [r.id] });
     expect(other.getChecklist(r.id)).toEqual([[true, false]]);
     expect(() => other.importAll({ app: "x" })).toThrow();
 
     other.remove(r.id);
     expect(other.list()).toHaveLength(0);
     expect(other.getChecklist(r.id)).toEqual([]);
+  });
+});
+
+describe("1차/2차 피드백", () => {
+  it("nextVersion: 새 글은 1차, 고쳐 쓴 글은 같은 그룹의 최고 차수 + 1", async () => {
+    const { nextVersion, versionLabel } = await import("./report");
+    const first = buildReport({ modelId: "gemini-3.5-flash-lite", topic: "T", essay: "E", feedback: SAMPLE_FEEDBACK });
+    expect(nextVersion(null)).toBe(1);
+    expect(nextVersion(first, [first])).toBe(2);
+    const second = buildReport({ modelId: "gemini-3.5-flash-lite", topic: "T", essay: "E2", feedback: SAMPLE_FEEDBACK, parent: first, siblings: [first] });
+    // 1차를 다시 골라 고쳐 써도 같은 그룹의 다음 차수가 된다
+    expect(nextVersion(first, [first, second])).toBe(3);
+    expect(versionLabel(2)).toBe("2차");
+  });
+
+  it("exportOne: 글 하나만 저장한 파일을 다른 기기에서 가져와 2차 피드백에 쓸 수 있다", () => {
+    const store = createReportStore(memoryRepo());
+    const r = buildReport({ modelId: "gemini-3.5-flash-lite", topic: "T", essay: "E", feedback: SAMPLE_FEEDBACK });
+    const other = buildReport({ modelId: "gemini-3.5-flash-lite", topic: "T2", essay: "E2", feedback: SAMPLE_FEEDBACK });
+    store.save(r);
+    store.save(other);
+    const file = JSON.parse(JSON.stringify(store.exportOne(r.id)));
+    expect(file.reports).toHaveLength(1);
+    expect(store.exportOne("nope")).toBeNull();
+
+    const device2 = createReportStore(memoryRepo());
+    const result = device2.importAll(file);
+    expect(result.ids).toEqual([r.id]);
+    expect(device2.get(r.id)?.essay).toBe("E");
   });
 });

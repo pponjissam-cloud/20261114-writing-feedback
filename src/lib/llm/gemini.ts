@@ -181,7 +181,7 @@ export function createGeminiService(deps: GeminiDeps) {
       req.onStage?.("redpen");
       await deps.sleep(600);
       req.onStage?.("done");
-      return { feedback: mockFeedbackFor(req.essay), attempts: 0, mock: true };
+      return { feedback: mockFeedbackFor(req.essay, !!req.previous), attempts: 0, mock: true };
     }
 
     try {
@@ -258,8 +258,13 @@ export function createGeminiService(deps: GeminiDeps) {
 }
 
 /** VITE_MOCK 모드: 고정 샘플 + 학생 글 첫 문장을 첨삭 예시로 넣어 하이라이트를 확인할 수 있게 한다 */
-export function mockFeedbackFor(essay: string): Feedback {
+export function mockFeedbackFor(essay: string, rewrite = false): Feedback {
   const fb = structuredClone(SAMPLE_FEEDBACK);
+  if (rewrite) {
+    // 2차(고쳐 쓴 글) 데모: 점수가 오른 모습을 확인할 수 있게 한다
+    const bump: Partial<Record<Feedback["scores"][number]["key"], number>> = { counterargument: 5, examples: 4, reasoning: 2, organization: 2 };
+    fb.scores = fb.scores.map((s) => ({ ...s, score: s.score + (bump[s.key] ?? 0) }));
+  }
   const all = splitSentences(essay);
   const n = all.length;
   // 구조 분석 데모: 첫 문장 = 주장, 중간 = 근거, 마지막 = 결론, 반대 의견은 빠진 것으로

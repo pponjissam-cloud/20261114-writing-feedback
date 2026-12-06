@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { AlertCircle, Camera, Keyboard, Loader2, RefreshCw, Repeat2, ScanText, Send } from "lucide-react";
+import { AlertCircle, Camera, Keyboard, Loader2, PenLine, RefreshCw, Repeat2, ScanText, Send } from "lucide-react";
 import { DEFAULT_MODEL_ID, getModel, isModelId, type ModelId } from "@/config/models";
 import { useApiKey } from "@/hooks/useApiKey";
 import { useQuota } from "@/hooks/useQuota";
 import { checkEssay, MIN_WORDS } from "@/lib/essay";
 import { gemini, GeminiError, MOCK_MODE, type Stage } from "@/lib/llm/gemini";
-import { buildReport, previousAttemptOf } from "@/lib/report";
+import { buildReport, nextVersion, previousAttemptOf, versionLabel } from "@/lib/report";
 import { reportStore, localRepo, STORAGE_PREFIX } from "@/lib/storage";
 import { ModelSelect } from "@/components/ModelSelect";
+import { PreviousEssayPicker } from "@/components/PreviousEssayPicker";
 import { PhotoReference, PhotoUpload } from "@/components/PhotoUpload";
 import { countUnreadable, type PreparedImage } from "@/lib/image";
 import { ReportSkeleton } from "@/components/report/ReportSkeleton";
@@ -32,6 +33,8 @@ const MODEL_PREF_KEY = `${STORAGE_PREFIX}model`;
 // 이름은 리포트 표시용으로만 이 브라우저에 저장하며 Gemini 로 보내지 않는다
 const NAME_KEY = `${STORAGE_PREFIX}studentName`;
 
+const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
+
 function initialModel(): ModelId {
   const saved = localRepo.get(MODEL_PREF_KEY);
   return saved && isModelId(saved) ? saved : DEFAULT_MODEL_ID;
@@ -42,6 +45,9 @@ export function WritePage() {
   const [params, setParams] = useSearchParams();
   const rewriteId = params.get("rewrite");
   const parent = useMemo(() => (rewriteId ? reportStore.get(rewriteId) : null), [rewriteId]);
+  /** 1차 = 새 글, 2차 = 저장된 이전 글을 불러와 고쳐 쓴 글 (?mode=2 는 아직 이전 글을 고르기 전) */
+  const mode: "first" | "second" = rewriteId || params.get("mode") === "2" ? "second" : "first";
+  const upcomingVersion = parent ? nextVersion(parent, reportStore.list()) : 1;
 
   const { apiKey, keyHash } = useApiKey();
   const statuses = useQuota(keyHash);
@@ -120,6 +126,7 @@ export function WritePage() {
   }, [loading, stage]);
 
   const check = checkEssay(essay);
+  const unchanged = !!parent && normalize(essay) === normalize(parent.essay);
   const status = statuses.find((s) => s.model.id === modelId);
   const model = getModel(modelId)!;
   const quotaBlocked = !MOCK_MODE && status?.blocked && status.blocked !== "in_flight" ? status : null;
@@ -127,7 +134,7 @@ export function WritePage() {
   const alternative = dayBlocked ? statuses.find((s) => s.model.id !== modelId && s.remaining > 0) : undefined;
   const waitSec = quotaBlocked?.blocked === "interval" ? Math.ceil(quotaBlocked.waitMs / 1000) : 0;
   const needsKey = !MOCK_MODE && !apiKey;
-  const canSubmit = check.ok && !loading && !reading && !quotaBlocked && !needsKey;
+  const canSubmit = check.ok && !unchanged && !loading && !reading && !quotaBlocked && !needsKey;
   const canRead = images.length > 0 && !reading && !quotaBlocked && !needsKey;
   const showEditor = inputMethod === "typed" || transcribed;
   const unreadable = inputMethod === "photo" ? countUnreadable(essay) : 0;
@@ -161,7 +168,7 @@ export function WritePage() {
   const submit = async () => {
     setTouched(true);
     setLastAction("submit");
-    if (!check.ok || loading || needsKey) return;
+    if (!check.ok || unchanged || loading || needsKey) return;
     setLoading(true);
     setError(null);
     setStage("reading");
@@ -204,22 +211,38 @@ export function WritePage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      {parent && (
-        <Alert variant="info">
-          <Repeat2 />
-          <AlertTitle>Rewrite 모드 — {parent.version}번째 글 고쳐 쓰기</AlertTitle>
-          <AlertDescription>
-            이전 점수 <strong>{parent.total}점</strong>. 리포트의 Rewrite 미션을 참고해 고친 뒤 제출하면 새 리포트에서 점수 변화를 보여 드려요.{" "}
-            <button className="underline" onClick={() => setParams({})}>
-              새 글 쓰기로 바꾸기
-            </button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="피드백 종류">
+        {([
+          ["first", "1차 피드백", "새로 쓴 글을 처음으로 피드백 받아요.", PenLine],
+          ["second", "2차 피드백", "저장된 이전 글을 불러와 고쳐 쓰고, 다시 피드백 받아 점수가 얼마나 올랐는지 확인해요.", Repeat2],
+        ] as const).map(([m, title, desc, Icon]) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={mode === m}
+            onClick={() => {
+              if (mode === m) return;
+              setError(null);
+              setTouched(false);
+              setParams(m === "second" ? { mode: "2" } : {});
+            }}
+            className={`flex flex-col items-start gap-1 rounded-xl border-2 p-4 text-left transition-colors ${mode === m ? "border-redpen bg-red-50/60 dark:bg-red-950/30" : "border-border bg-card hover:border-redpen/40"}`}
+          >
+            <span className="flex items-center gap-1.5 font-bold">
+              <Icon className={`size-4 ${mode === m ? "text-redpen" : "text-muted-foreground"}`} aria-hidden /> {title}
+            </span>
+            <span className="text-xs leading-snug text-muted-foreground">{desc}</span>
+          </button>
+        ))}
+      </div>
 
+      {mode === "second" && <PreviousEssayPicker selected={parent} missingId={rewriteId && !parent ? rewriteId : null} onSelect={(id) => setParams({ rewrite: id })} />}
+
+      {(mode === "first" || parent) && (
       <Card>
         <CardHeader>
-          <CardTitle>{parent ? "글 고쳐 쓰기" : "영어 논설문 쓰기"}</CardTitle>
+          <CardTitle>{parent ? `${versionLabel(upcomingVersion)} 글 쓰기 — ${versionLabel(parent.version)} 글 고쳐 쓰기` : "1차 글 쓰기 — 영어 논설문"}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
@@ -314,6 +337,11 @@ export function WritePage() {
               </div>
                 {inputMethod === "photo" && <PhotoReference images={images} />}
               </div>
+              {unchanged && (
+                <p className="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-300" role="status">
+                  <AlertCircle className="size-4" aria-hidden /> {versionLabel(parent!.version)} 글과 똑같아요. Rewrite 미션을 참고해서 고친 뒤 제출해 주세요.
+                </p>
+              )}
               {touched && !check.ok && (
                 <p className="flex items-center gap-1.5 text-sm text-destructive" role="alert">
                   <AlertCircle className="size-4" aria-hidden /> {check.message}
@@ -323,7 +351,7 @@ export function WritePage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                 <ModelSelect value={modelId} onChange={setModelId} keyHash={keyHash} />
                 <Button size="lg" variant="redpen" onClick={submit} disabled={!canSubmit} aria-describedby="submit-hint">
-                  <Send /> {parent ? "다시 제출하기" : "피드백 받기"} <span className="text-xs font-normal opacity-90">(1회 사용)</span>
+                  <Send /> {versionLabel(upcomingVersion)} 피드백 받기 <span className="text-xs font-normal opacity-90">(1회 사용)</span>
                 </Button>
               </div>
             </>
@@ -345,6 +373,7 @@ export function WritePage() {
           )}
         </CardContent>
       </Card>
+      )}
 
       {error && (
         <Alert variant="destructive">
